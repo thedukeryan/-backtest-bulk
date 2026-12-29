@@ -1,0 +1,21 @@
+name: Backtest public runner probe
+on:
+  push:
+    paths:
+      - '.github/workflows/backtest-public-runner-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify Python execution without data or artifacts
+        run: |
+          python3 - <<'PY'
+          import sys, hashlib
+          assert sys.version_info >= (3, 9)
+          assert hashlib.sha256(b"backtest-public-runner-probe").hexdigest() == hashlib.sha256(b"backtest-public-runner-probe").hexdigest()
+          print("STANDARD_RUNNER_PYTHON_OK")
+          PY
