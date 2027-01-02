@@ -1,5 +1,18 @@
 {
   "mode": "rolling",
   "queue_id": "rolling_20270102_v1",
-  "reason": "Run separately assigned eligible source queue; 20 concurrent GitHub matrix slots; independent verified Drive receipts; no master publishing."
+  "reason": "Run separately assigned eligible source queue; 20 concurrent GitHub matrix slots; independent verified Drive receipts; no master publishing.",
+  "recovery_sources": [
+    "H028",
+    "H030",
+    "H046-11",
+    "H017",
+    "H045",
+    "H016",
+    "H040",
+    "H046-05B",
+    "H004F",
+    "H004D"
+  ],
+  "recovery_run_id": "53298749263"
 }
