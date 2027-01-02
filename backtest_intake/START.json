@@ -1,18 +1,22 @@
 {
   "mode": "rolling",
   "queue_id": "rolling_20270102_v1",
-  "reason": "Run separately assigned eligible source queue; 20 concurrent GitHub matrix slots; independent verified Drive receipts; no master publishing.",
+  "reason": "Resume only failed original source scopes after receipt-aware inline retry repair; verified and permanent blocked scopes excluded before processing.",
   "recovery_sources": [
     "H028",
     "H030",
     "H046-11",
     "H017",
     "H045",
+    "H046-22",
     "H016",
     "H040",
     "H046-05B",
     "H004F",
     "H004D"
   ],
-  "recovery_run_id": "53298749263"
+  "recovery_run_id": "53298749263",
+  "checkpoint_run_ids": [
+    "53303363708"
+  ]
 }
