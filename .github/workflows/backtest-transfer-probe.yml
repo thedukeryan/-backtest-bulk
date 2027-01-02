@@ -1,0 +1,22 @@
+name: Backtest app transfer probe
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/backtest-transfer-probe.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate synthetic connection check
+        shell: bash
+        run: printf 'backtest transfer probe\nsynthetic test only\n' > backtest-transfer-probe.txt
+      - name: Stage non-sensitive probe
+        uses: actions/upload-artifact@v4
+        with:
+          name: backtest-transfer-probe
+          path: backtest-transfer-probe.txt
+          retention-days: 1
+          if-no-files-found: error
