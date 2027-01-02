@@ -1,6 +1,12 @@
 name: Backtest bulk source intake (TheDukeRyan)
 on:
   workflow_dispatch:
+    inputs:
+      resume_run_id:
+        description: 'Resume incomplete scopes from a previous rolling run'
+        required: false
+        type: string
+        default: ''
   push:
     branches: [main]
     paths: ['backtest_intake/START.json']
@@ -14,12 +20,14 @@ concurrency:
 env:
   BACKTEST_GATEWAY_URL: https://script.google.com/macros/s/AKfycbyvkt_wufjTrNE_tE8y532T9u9CjsPELWaeGuIP26RX-X4ml-QBKcpncosFxMakZjDeOQ/exec
   HF_HUB_DISABLE_TELEMETRY: '1'
+  ROLLING_RESUME_RUN_ID: ${{ inputs.resume_run_id }}
 jobs:
   plan:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       mode: ${{ steps.plan.outputs.mode }}
+      has_tasks: ${{ steps.plan.outputs.has_tasks }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -29,7 +37,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: carsourcekc-art/AI-Screener-
-          ref: ac8dfe5a68214ae00ddfe02e30d790ca8db325c3
+          ref: 10c058f5f27c5bec303343b4679e3edbcff32b25
           path: engine
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
@@ -73,6 +81,7 @@ jobs:
             supplemental_direct) python backtest_bulk_queue/supplemental.py plan ;;
           esac
   batch:
+    if: needs.plan.outputs.mode != 'rolling' || needs.plan.outputs.has_tasks == 'true'
     needs: plan
     runs-on: ubuntu-latest
     strategy:
@@ -89,7 +98,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: carsourcekc-art/AI-Screener-
-          ref: ac8dfe5a68214ae00ddfe02e30d790ca8db325c3
+          ref: 10c058f5f27c5bec303343b4679e3edbcff32b25
           path: engine
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
@@ -137,8 +146,68 @@ jobs:
             supplemental_direct) python backtest_bulk_queue/supplemental.py worker --tasks "$INTAKE_TASK" ;;
             *) exit 1 ;;
           esac
-  completion:
+  recovery_plan:
     needs: [plan, batch]
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.mode == 'rolling'
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.recovery.outputs.matrix }}
+      has_tasks: ${{ steps.recovery.outputs.has_tasks }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          path: request
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: carsourcekc-art/AI-Screener-
+          ref: 10c058f5f27c5bec303343b4679e3edbcff32b25
+          path: engine
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: pip install --disable-pip-version-check pyarrow==23.0.1 huggingface_hub==0.36.0 requests python-dateutil
+      - run: cp request/backtest_intake/START.json engine/backtest_intake/START.json
+      - name: Identify only incomplete source jobs
+        id: recovery
+        working-directory: engine
+        run: python backtest_intake/rolling_queue.py retry-plan
+  recovery_batch:
+    needs: recovery_plan
+    if: needs.recovery_plan.outputs.has_tasks == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJSON(needs.recovery_plan.outputs.matrix) }}
+    name: Recover ${{ matrix.source }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          path: request
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: carsourcekc-art/AI-Screener-
+          ref: 10c058f5f27c5bec303343b4679e3edbcff32b25
+          path: engine
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: pip install --disable-pip-version-check pyarrow==23.0.1 huggingface_hub==0.36.0 requests python-dateutil
+      - run: cp request/backtest_intake/START.json engine/backtest_intake/START.json
+      - name: Resume incomplete scope without repeating verified files
+        working-directory: engine
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: python backtest_intake/rolling_queue.py worker --source "${{ matrix.source }}" --phase 2
+  completion:
+    needs: [plan, batch, recovery_plan, recovery_batch]
     if: always() && needs.plan.outputs.mode != ''
     runs-on: ubuntu-latest
     steps:
@@ -150,7 +219,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: carsourcekc-art/AI-Screener-
-          ref: ac8dfe5a68214ae00ddfe02e30d790ca8db325c3
+          ref: 10c058f5f27c5bec303343b4679e3edbcff32b25
           path: engine
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
