@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: carsourcekc-art/AI-Screener-
-          ref: 3f5a811f1b16cc498fe16cc26a10922864aee042
+          ref: 8afeb5c447410b11747c5b65124c42eb0fe8ce98
           path: engine
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
@@ -105,7 +105,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: carsourcekc-art/AI-Screener-
-          ref: 3f5a811f1b16cc498fe16cc26a10922864aee042
+          ref: 8afeb5c447410b11747c5b65124c42eb0fe8ce98
           path: engine
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
@@ -147,7 +147,7 @@ jobs:
               p.worker(task)
           PY
               ;;
-            rolling) python backtest_intake/rolling_queue.py worker --source "${{ matrix.source }}" ;;
+            rolling) python backtest_intake/rolling_queue.py worker --source "${{ matrix.source }}" || python backtest_intake/rolling_queue.py worker --source "${{ matrix.source }}" --phase 2 ;;
             stage|preserve) python backtest_intake/preserve_intake.py worker --task "$INTAKE_TASK" ;;
             dolthub_clone) python backtest_bulk_queue/dolthub_clone_stage.py worker ;;
             supplemental_direct) python backtest_bulk_queue/supplemental.py worker --tasks "$INTAKE_TASK" ;;
@@ -155,7 +155,7 @@ jobs:
           esac
   recovery_plan:
     needs: [plan, batch]
-    if: always() && needs.plan.result == 'success' && needs.plan.outputs.mode == 'rolling'
+    if: ${{ false }}
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.recovery.outputs.matrix }}
@@ -169,7 +169,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: carsourcekc-art/AI-Screener-
-          ref: 3f5a811f1b16cc498fe16cc26a10922864aee042
+          ref: 8afeb5c447410b11747c5b65124c42eb0fe8ce98
           path: engine
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
@@ -199,7 +199,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: carsourcekc-art/AI-Screener-
-          ref: 3f5a811f1b16cc498fe16cc26a10922864aee042
+          ref: 8afeb5c447410b11747c5b65124c42eb0fe8ce98
           path: engine
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
@@ -226,7 +226,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: carsourcekc-art/AI-Screener-
-          ref: 3f5a811f1b16cc498fe16cc26a10922864aee042
+          ref: 8afeb5c447410b11747c5b65124c42eb0fe8ce98
           path: engine
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
