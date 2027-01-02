@@ -1,52 +1,170 @@
-name: Backtest direct Drive save test
+name: Backtest bulk source intake (TheDukeRyan)
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/verify-backtest-drive.yml']
+    paths: ['backtest_intake/START.json']
 permissions:
   contents: read
+  actions: read
   id-token: write
+concurrency:
+  group: backtest-intake
+  cancel-in-progress: false
 env:
   BACKTEST_GATEWAY_URL: https://script.google.com/macros/s/AKfycbyvkt_wufjTrNE_tE8y532T9u9CjsPELWaeGuIP26RX-X4ml-QBKcpncosFxMakZjDeOQ/exec
+  HF_HUB_DISABLE_TELEMETRY: '1'
 jobs:
-  direct_drive_save_test:
+  plan:
     runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      mode: ${{ steps.plan.outputs.mode }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          ref: ${{ github.sha }}
+          path: request
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
           repository: carsourcekc-art/AI-Screener-
-          ref: 3615f26fe0ef810385d1dfa9abc2f46b0035a63f
+          ref: a86070e730adc57cfeab2962d53519037ff14f10
+          path: engine
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.12'
       - run: pip install --disable-pip-version-check pyarrow==23.0.1 huggingface_hub==0.36.0 requests python-dateutil
-      - name: Save and verify small test file directly to Drive
+      - name: Use this run's immutable source request
+        run: cp request/backtest_intake/START.json engine/backtest_intake/START.json
+      - name: Verify historical Drive read access
+        working-directory: engine
+        run: python backtest_intake/drive_access.py
+      - name: Plan source preservation batches
+        id: plan
+        working-directory: engine
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python - <<'PY'
-          import sys, os
-          from pathlib import Path
-          sys.path.insert(0, 'backtest_intake')
-          from intake_runner import gate, send
-          p = Path('backtest_direct_drive_test_' + os.environ['GITHUB_RUN_ID'] + '.txt')
-          p.write_text('Synthetic backtest Drive connection test.\\n', encoding='utf-8')
-          g = gate()
-          print('Checking existing gateway authorization', flush=True)
-          from urllib.parse import urlparse
-          r = g.http.post(g.url, json={'token':g.oidc(),'op':'probe'}, timeout=60, allow_redirects=False)
-          if r.status_code in (301,302,303):
-              u = r.headers.get('Location','')
-              if urlparse(u).hostname != 'script.googleusercontent.com': raise RuntimeError('Unexpected redirect')
-              r = g.http.get(u, timeout=60, allow_redirects=False)
-          a = r.json()
-          print('GATEWAY_RESPONSE_STATUS=' + str(r.status_code) + ' KEYS=' + str(sorted(a.keys())) + ' OK=' + str(a.get('ok')), flush=True)
-          for k in ('error','code','message'):
-              if k in a:
-                  import re
-                  value = str(a[k])
-                  print('GATEWAY_' + k.upper() + '=' + (value if re.fullmatch(r'[A-Za-z0-9 _.-]{1,120}', value) else '[redacted]'), flush=True)
-          if not a.get('ok') or not a.get('verified'): raise RuntimeError('Gateway probe rejected')
-          result = send(g, p)
-          print('DIRECT_DRIVE_SAVE_VERIFIED id=' + result['id'] + ' sha256=' + result['sha'] + ' size=' + str(result['size']))
+          mode=$(python -c 'import json; print(json.load(open("backtest_intake/START.json"))["mode"])')
+          case "$mode" in
+            connection_test|stage|preserve|dolthub_clone|supplemental_direct) ;;
+            *) echo "Unsupported mode for secondary staging runner"; exit 1 ;;
+          esac
+          printf 'mode=%s\n' "$mode" >> "$GITHUB_OUTPUT"
+          case "$mode" in
+            connection_test)
+              python - <<'PY'
+          import sys, json
+          sys.path.insert(0, "backtest_intake")
+          import preserve_intake as p
+          # Exercise the actual production planner; only the test inventory is synthetic.
+          p.CFG["sources"]=[{"id":"synthetic_connection_fixture","repo":"fixture/local","kind":"parquet"}]
+          p.inventory=lambda source: ("synthetic-v1",[("fixture_1.parquet",100),("fixture_2.parquet",100)])
+          (p.ROOT/"START.json").write_text(json.dumps({"mode":"stage","source_ids":["synthetic_connection_fixture"]}))
+          p.plan()
           PY
+              ;;
+            stage|preserve) python backtest_intake/preserve_intake.py plan ;;
+            dolthub_clone) python backtest_bulk_queue/dolthub_clone_stage.py plan ;;
+            supplemental_direct) python backtest_bulk_queue/supplemental.py plan ;;
+          esac
+  batch:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: ${{ matrix.source }} group ${{ matrix.index }} part ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          path: request
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: carsourcekc-art/AI-Screener-
+          ref: a86070e730adc57cfeab2962d53519037ff14f10
+          path: engine
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: pip install --disable-pip-version-check pyarrow==23.0.1 huggingface_hub==0.36.0 requests python-dateutil
+      - name: Use this run's immutable source request
+        run: cp request/backtest_intake/START.json engine/backtest_intake/START.json
+      - name: Process source and save verified evidence directly to Drive
+        working-directory: engine
+        env:
+          INTAKE_TASK: ${{ toJSON(matrix) }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$MODE" in
+            connection_test)
+              python - <<'PY'
+          import sys, os, json, tempfile
+          from pathlib import Path
+          import pyarrow as pa, pyarrow.parquet as pq
+          sys.path.insert(0, "backtest_intake")
+          import preserve_intake as p
+          # Real production row processing, checksum upload and receipts; local synthetic input only.
+          task=json.loads(os.environ["INTAKE_TASK"])
+          assert all(t["source"]=="synthetic_connection_fixture" for t in task["tasks"])
+          with tempfile.TemporaryDirectory() as td:
+              fixture=Path(td)/"fixture.parquet"
+              pq.write_table(pa.Table.from_pylist([
+                  {"ticker":"TEST","publication_date":"2024-01-02","title":"Synthetic event","value":1},
+                  {"ticker":"TEST","publication_date":None,"title":"Synthetic missing date","value":2},
+                  {"ticker":"TEST","publication_date":"2019-01-02","title":"Synthetic out of range","value":3}
+              ]),fixture)
+              class FixtureFS:
+                  def __init__(self,**kwargs): pass
+                  def open(self,uri,mode,**kwargs): return fixture.open(mode)
+              p.HfFileSystem=FixtureFS
+              p.worker(task)
+          PY
+              ;;
+            stage|preserve) python backtest_intake/preserve_intake.py worker --task "$INTAKE_TASK" ;;
+            dolthub_clone) python backtest_bulk_queue/dolthub_clone_stage.py worker ;;
+            supplemental_direct) python backtest_bulk_queue/supplemental.py worker --tasks "$INTAKE_TASK" ;;
+            *) exit 1 ;;
+          esac
+  completion:
+    needs: [plan, batch]
+    if: always() && needs.plan.outputs.mode != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          path: request
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: carsourcekc-art/AI-Screener-
+          ref: a86070e730adc57cfeab2962d53519037ff14f10
+          path: engine
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: pip install --disable-pip-version-check pyarrow==23.0.1 huggingface_hub==0.36.0 requests python-dateutil
+      - name: Use this run's immutable source request
+        run: cp request/backtest_intake/START.json engine/backtest_intake/START.json
+      - name: Verify every planned output and save summary directly to Drive
+        working-directory: engine
+        env:
+          MODE: ${{ needs.plan.outputs.mode }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$MODE" in
+            connection_test|stage|preserve) python backtest_intake/preserve_intake.py finish ;;
+            dolthub_clone) python backtest_bulk_queue/dolthub_clone_stage.py finish ;;
+            supplemental_direct) python backtest_bulk_queue/supplemental.py finish ;;
+            *) exit 1 ;;
+          esac
