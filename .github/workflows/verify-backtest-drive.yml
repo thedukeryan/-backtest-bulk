@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: carsourcekc-art/AI-Screener-
-          ref: 8afeb5c447410b11747c5b65124c42eb0fe8ce98
+          ref: 62242549475f27cf2b473467cdbd46ebc1724147
           path: engine
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
@@ -105,7 +105,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: carsourcekc-art/AI-Screener-
-          ref: 8afeb5c447410b11747c5b65124c42eb0fe8ce98
+          ref: 62242549475f27cf2b473467cdbd46ebc1724147
           path: engine
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
@@ -169,7 +169,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: carsourcekc-art/AI-Screener-
-          ref: 8afeb5c447410b11747c5b65124c42eb0fe8ce98
+          ref: 62242549475f27cf2b473467cdbd46ebc1724147
           path: engine
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
@@ -199,7 +199,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: carsourcekc-art/AI-Screener-
-          ref: 8afeb5c447410b11747c5b65124c42eb0fe8ce98
+          ref: 62242549475f27cf2b473467cdbd46ebc1724147
           path: engine
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
@@ -226,7 +226,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: carsourcekc-art/AI-Screener-
-          ref: 8afeb5c447410b11747c5b65124c42eb0fe8ce98
+          ref: 62242549475f27cf2b473467cdbd46ebc1724147
           path: engine
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
