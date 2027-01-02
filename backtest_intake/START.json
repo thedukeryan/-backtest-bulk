@@ -1,5 +1,5 @@
 {
-  "mode": "dolthub_clone",
-  "fda_xlsx_pilot": true,
-  "reason": "Resume unfinished DoltHub earnings full branch and official FDA Purple Book workbook recovery, evidence staging only"
+  "mode": "rolling",
+  "queue_id": "rolling_20270102_v1",
+  "reason": "Run separately assigned eligible source queue; 20 concurrent GitHub matrix slots; independent verified Drive receipts; no master publishing."
 }
