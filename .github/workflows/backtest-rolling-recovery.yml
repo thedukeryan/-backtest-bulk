@@ -16,4 +16,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh workflow run verify-backtest-drive.yml --ref main -f resume_run_id=53298749263
+        run: gh workflow run verify-backtest-drive.yml --ref main -f resume_run_id=53298749263 -f extra_run_id=53303363708
