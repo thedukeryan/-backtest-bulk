@@ -1,4 +1,5 @@
 {
-  "mode": "connection_test",
-  "reason": "Synthetic workflow validation only. No real source processing or master edits."
+  "mode": "dolthub_clone",
+  "fda_xlsx_pilot": true,
+  "reason": "Resume unfinished DoltHub earnings full branch and official FDA Purple Book workbook recovery, evidence staging only"
 }
