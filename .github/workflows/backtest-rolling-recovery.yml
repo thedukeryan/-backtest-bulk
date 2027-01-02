@@ -1,0 +1,19 @@
+name: Backtest rolling queue one-time recovery
+on:
+  workflow_run:
+    workflows: ["Backtest bulk source intake (TheDukeRyan)"]
+    types: [completed]
+    branches: [main]
+permissions:
+  actions: write
+  contents: read
+jobs:
+  recover_inaugural_run:
+    if: github.event.workflow_run.id == 53298749263 && github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch approved backtest workflow for incomplete scopes only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run verify-backtest-drive.yml --ref main -f resume_run_id=53298749263
